@@ -84,7 +84,7 @@
 ### 步驟
 
 ```bash
-git clone https://github.com/<你的帳號>/zhongyuan-festival.git
+git clone https://github.com/Crystal32378/zhongyuan-festival.git
 cd zhongyuan-festival
 bun install   # 或 npm install
 bun run dev   # 或 npm run dev
@@ -141,7 +141,7 @@ zhongyuan-festival/
 
 ## 📜 License
 
-MIT License - 歡迎自由 fork、修改、部署。
+MIT License - 詳見 [LICENSE](LICENSE)。歡迎自由 fork、修改、部署。
 
 ---
 

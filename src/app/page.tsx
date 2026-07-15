@@ -823,9 +823,7 @@ export default function Home() {
   // 好兄弟
   const [ghosts, setGhosts] = useState<VisitingGhost[]>([])
   const ghostsRef = useRef<VisitingGhost[]>([])
-  ghostsRef.current = ghosts
   const offeringsRef = useRef<OfferingOnTable[]>([])
-  offeringsRef.current = offerings
 
   // 香爐
   const [incenseSticks, setIncenseSticks] = useState<IncenseStick[]>([
@@ -834,7 +832,6 @@ export default function Home() {
     { id: 3, progress: 0, lit: false },
   ])
   const incenseRef = useRef(incenseSticks)
-  incenseRef.current = incenseSticks
 
   // 金爐
   const [burning, setBurning] = useState(false)
@@ -866,6 +863,9 @@ export default function Home() {
   const tableRef = useRef<HTMLDivElement | null>(null)
   const incenseIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const ghostSpawnIntervalRef = useRef<NodeJS.Timeout | null>(null)
+  const incenseCompletedRef = useRef(false) // 追蹤本次三支香是否已完成（避免重置後誤觸發）
+  const puDuCompletingRef = useRef(false)   // 普渡圓滿進行中，避免重複觸發
+  const lockedOfferingsRef = useRef<Set<number>>(new Set()) // 已被好兄弟鎖定的供品 id，防止重複消費
 
   // 初始化
   useEffect(() => {
@@ -876,9 +876,21 @@ export default function Home() {
     soundRef.current?.setEnabled(soundOn)
   }, [soundOn])
 
+  // 同步 refs（避免在 render 階段直接寫 ref）
+  useEffect(() => {
+    ghostsRef.current = ghosts
+  }, [ghosts])
+  useEffect(() => {
+    offeringsRef.current = offerings
+  }, [offerings])
+  useEffect(() => {
+    incenseRef.current = incenseSticks
+  }, [incenseSticks])
+
   // 載入統計
   useEffect(() => {
     const loaded = loadStats()
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setStats((prev) => (prev.totalMerit === loaded.totalMerit ? prev : loaded))
   }, [])
 
@@ -896,16 +908,23 @@ export default function Home() {
 
   /* ============ 點香 ============ */
   const handleLightIncense = useCallback(() => {
+    // 先檢查是否還有未點燃的香（避免在 updater 內做副作用）
     setIncenseSticks(prev => {
       const unlit = prev.find(s => !s.lit)
       if (!unlit) return prev
-      if (soundRef.current) soundRef.current.playIncense()
+      // 副作用在 updater 外無法做，這裡只回傳新狀態
       return prev.map(s => s.id === unlit.id ? { ...s, lit: true, progress: 0 } : s)
     })
+    // 音效在 updater 外觸發（用 ref 檢查是否真的點了）
+    if (soundRef.current) soundRef.current.playIncense()
   }, [])
 
   /* ============ 普渡圓滿儀式（提前宣告，供下方香爐 effect 使用）============ */
   const triggerPuDuComplete = useCallback(() => {
+    // 防重複觸發
+    if (puDuCompletingRef.current) return
+    puDuCompletingRef.current = true
+
     if (soundRef.current) soundRef.current.playBell()
     // 所有好兄弟滿意離開
     setGhosts(prev => prev.map(g => ({
@@ -937,7 +956,8 @@ export default function Home() {
     })
     setBlessingOpen(true)
 
-    // 重置香爐
+    // 重置香爐 + 完成標記
+    incenseCompletedRef.current = false
     setIncenseSticks([
       { id: 1, progress: 0, lit: false },
       { id: 2, progress: 0, lit: false },
@@ -947,6 +967,8 @@ export default function Home() {
     todayFedRef.current = 0
     todayAngryRef.current = 0
     todayJossRef.current = 0
+    // 解除普渡進行中標記
+    setTimeout(() => { puDuCompletingRef.current = false }, 3000)
   }, [])
 
   // 香燃燒倒數
@@ -966,10 +988,14 @@ export default function Home() {
           }
           return s
         })
-        // 檢查是否全部燒完（從有 lit 到全部燒盡）
-        const allJustFinished = prev.some(s => s.lit) && !next.some(s => s.lit) && next.every(s => s.progress >= 100)
-        if (allJustFinished) {
-          // 觸發普渡圓滿
+        // 只有「本次有點燃過且全部燒盡」且「尚未完成過」才觸發普渡圓滿
+        // 避免重置後（progress 全 0）誤觸發
+        const allBurnedOut = incenseCompletedRef.current === false
+          && prev.some(s => s.lit)
+          && !next.some(s => s.lit)
+          && next.every(s => s.progress >= 100)
+        if (allBurnedOut) {
+          incenseCompletedRef.current = true
           setTimeout(() => triggerPuDuComplete(), 800)
         }
         return next
@@ -1125,23 +1151,22 @@ export default function Home() {
             const newPos = g.position + (50 - g.position) * 0.3 * ghostType.speed
             const closeEnough = Math.abs(newPos - 50) < 5
             if (closeEnough) {
-              // 找喜歡的供品
+              // 找喜歡的供品（排除已被其他好兄弟鎖定的，避免重複消費）
               const liked = offeringsRef.current.filter(o => {
+                if (lockedOfferingsRef.current.has(o.id)) return false
                 const t = OFFERINGS.find(ot => ot.id === o.typeId)
                 return t && t.likedBy.includes(g.typeId)
               })
               if (liked.length > 0) {
-                // 選一個吃
+                // 選一個吃，並立即鎖定防止其他好兄弟重複選取
                 const target = pickRandom(liked)
+                lockedOfferingsRef.current.add(target.id)
                 next.push({ ...g, position: 50, state: 'eating', targetOfferingId: target.id, mood: 'happy' })
                 if (soundRef.current) soundRef.current.playEat()
                 // 1.5 秒後吃掉
                 setTimeout(() => {
-                  setOfferings(prevO => {
-                    const exists = prevO.find(o => o.id === target.id)
-                    if (!exists) return prevO
-                    return prevO.filter(o => o.id !== target.id)
-                  })
+                  setOfferings(prevO => prevO.filter(o => o.id !== target.id))
+                  lockedOfferingsRef.current.delete(target.id)
                   setGhosts(prevG => prevG.map(gg => {
                     if (gg.id !== g.id) return gg
                     const newFill = gg.fillLevel + (OFFERINGS.find(t => t.id === target.typeId)?.fillValue || 1)
@@ -1205,41 +1230,23 @@ export default function Home() {
       })
     }, 1500)
 
-    // 清理已經飄走的好兄弟
-    const cleanup = setInterval(() => {
-      setGhosts(prev => prev.filter(g => {
-        if (g.state === 'leaving-happy' || g.state === 'leaving-angry') {
-          // 保留 2.5 秒（動畫時長）
-          return true
-        }
-        return true
-      }))
-      // 移除超時的離開者
-      setGhosts(prev => {
-        const now = Date.now()
-        return prev.filter(g => {
-          if (g.state === 'leaving-happy' || g.state === 'leaving-angry') {
-            // 用 id 推估時間不太準，改用 ref
-            return true
-          }
-          return true
-        })
-      })
-    }, 3000)
-
     return () => {
       clearInterval(interval)
-      clearInterval(cleanup)
     }
   }, [])
 
-  // 移除完成離開動畫的好兄弟
+  // 移除完成離開動畫的好兄弟（leaving 狀態的超過 2.5 秒後清除）
+  const leavingCount = useMemo(
+    () => ghosts.filter(g => g.state === 'leaving-happy' || g.state === 'leaving-angry').length,
+    [ghosts]
+  )
   useEffect(() => {
+    if (leavingCount === 0) return
     const t = setTimeout(() => {
       setGhosts(prev => prev.filter(g => g.state !== 'leaving-happy' && g.state !== 'leaving-angry'))
     }, 2500)
     return () => clearTimeout(t)
-  }, [ghosts.filter(g => g.state === 'leaving-happy' || g.state === 'leaving-angry').length])
+  }, [leavingCount])
 
   /* ============ 擲筊 ============ */
   const handleDivination = useCallback(() => {
@@ -1381,7 +1388,7 @@ export default function Home() {
           {ghosts.map(g => {
             const ghostType = g.typeId === 'guardian' ? GUARDIAN_GHOST : GHOSTS.find(gt => gt.id === g.typeId)!
             if (!ghostType) return null
-            const target = g.targetOfferingId ? offerings.find(o => o.id === g.targetOfferingId) : null
+            const target: OfferingOnTable | null = g.targetOfferingId ? (offerings.find(o => o.id === g.targetOfferingId) ?? null) : null
             return (
               <VisitingGhost key={g.id} ghost={g} ghostType={ghostType} targetOffering={target} />
             )

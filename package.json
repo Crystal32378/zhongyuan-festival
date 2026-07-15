@@ -1,8 +1,8 @@
 {
-  "name": "beat-the-villain",
+  "name": "zhongyuan-festival",
   "version": "1.0.0",
   "private": true,
-  "description": "線上打小人出氣筒 · 驚蟄祭壇 - 一個充滿驚蟄紙紮風味的線上出氣互動網站",
+  "description": "中元普渡線上祭壇 · 招待好兄弟 - 復古台味中元普渡互動網站",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",
