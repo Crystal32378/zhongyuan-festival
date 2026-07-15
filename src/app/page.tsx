@@ -917,14 +917,16 @@ export default function Home() {
 
   /* ============ 點香 ============ */
   const handleLightIncense = useCallback(() => {
-    // 先檢查是否還有可點燃的香（未點燃且未燒完）
-    setIncenseSticks(prev => {
-      const available = prev.find(s => !s.lit && s.progress < 100)
-      if (!available) return prev
-      return prev.map(s => s.id === available.id ? { ...s, lit: true, progress: 0 } : s)
-    })
-    // 音效在 updater 外觸發
-    if (soundRef.current) soundRef.current.playIncense()
+    // 用同步 ref 原子地選取可點燃的香，避免快速連點選中同一支。
+    const available = incenseRef.current.find(s => !s.lit && s.progress < 100)
+    if (!available) return
+
+    const next = incenseRef.current.map(s =>
+      s.id === available.id ? { ...s, lit: true, progress: 0 } : s
+    )
+    incenseRef.current = next
+    setIncenseSticks(next)
+    soundRef.current?.playIncense()
   }, [])
 
   /* ============ 普渡圓滿儀式（提前宣告，供下方香爐 effect 使用）============ */
@@ -1155,6 +1157,8 @@ export default function Home() {
       const next: VisitingGhost[] = []
       const locksToApply: number[] = []      // 待鎖定的供品 id（updater 外執行）
       const eatSoundsToPlay: boolean[] = []   // 待播放的吃聲
+      // 同一輪內即時保留選中的供品，避免多隻鬼在 locksToApply 套用前選到同一份。
+      const reservedOfferingIds = new Set(lockedOfferingsRef.current)
 
       for (const g of currentGhosts) {
         const ghostType = (g.typeId === 'guardian' ? GUARDIAN_GHOST : GHOSTS.find(gt => gt.id === g.typeId))
@@ -1167,13 +1171,14 @@ export default function Home() {
           if (closeEnough) {
             // 找喜歡的供品（排除已被其他好兄弟鎖定的，避免重複消費）
             const liked = offeringsRef.current.filter(o => {
-              if (lockedOfferingsRef.current.has(o.id)) return false
+              if (reservedOfferingIds.has(o.id)) return false
               const t = OFFERINGS.find(ot => ot.id === o.typeId)
               return t && t.likedBy.includes(g.typeId)
             })
             if (liked.length > 0) {
               // 選一個吃，記錄待鎖定（在 updater 外執行）
               const target = pickRandom(liked)
+              reservedOfferingIds.add(target.id)
               locksToApply.push(target.id)
               eatSoundsToPlay.push(true)
               next.push({ ...g, position: 50, state: 'eating', targetOfferingId: target.id, mood: 'happy' })
