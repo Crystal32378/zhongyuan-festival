@@ -3,6 +3,8 @@
 > 擺供品 · 點香 · 燒紙錢 · 招待好兄弟 —— 一個充滿復古台味的中元普渡線上互動祭壇。
 > 農曆七月，線上擺桌普渡，好兄弟自動來訪領食，累積功德超渡孤魂。
 
+**線上體驗：<https://zhongyuan-festival.vercel.app/>**
+
 ![Tech Stack](https://img.shields.io/badge/Next.js-16-black) ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue) ![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-38bdf8) ![License](https://img.shields.io/badge/license-MIT-green)
 
 ---
