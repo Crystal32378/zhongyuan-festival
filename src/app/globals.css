@@ -1,0 +1,326 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-noto-sans-tc);
+  --font-mono: var(--font-noto-sans-tc);
+  --font-serif: var(--font-noto-serif-tc);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.5rem;
+  /* 復古台味中元普渡色彩系統 */
+  --background: #0d1117;        /* 深夜街頭墨藍 */
+  --foreground: #f5e6c8;        /* 暖米黃 */
+  --card: rgba(40, 28, 20, 0.7);
+  --card-foreground: #f5e6c8;
+  --popover: #1a1410;
+  --popover-foreground: #f5e6c8;
+  --primary: #d4a017;           /* 金黃（招牌色） */
+  --primary-foreground: #1a1410;
+  --secondary: rgba(255, 107, 53, 0.15);
+  --secondary-foreground: #f5e6c8;
+  --muted: rgba(245, 230, 200, 0.1);
+  --muted-foreground: #a89878;
+  --accent: #ff6b35;            /* 霓虹橘（燈籠光） */
+  --accent-foreground: #1a1410;
+  --destructive: #c41e3a;
+  --border: rgba(212, 160, 23, 0.25);
+  --input: rgba(212, 160, 23, 0.18);
+  --ring: #d4a017;
+  --chart-1: #ff6b35;
+  --chart-2: #d4a017;
+  --chart-3: #8b4513;
+  --chart-4: #f5e6c8;
+  --chart-5: #c41e3a;
+}
+
+.dark {
+  --background: #0d1117;
+  --foreground: #f5e6c8;
+  --card: rgba(40, 28, 20, 0.7);
+  --card-foreground: #f5e6c8;
+  --popover: #1a1410;
+  --popover-foreground: #f5e6c8;
+  --primary: #d4a017;
+  --primary-foreground: #1a1410;
+  --secondary: rgba(255, 107, 53, 0.15);
+  --secondary-foreground: #f5e6c8;
+  --muted: rgba(245, 230, 200, 0.1);
+  --muted-foreground: #a89878;
+  --accent: #ff6b35;
+  --accent-foreground: #1a1410;
+  --destructive: #c41e3a;
+  --border: rgba(212, 160, 23, 0.25);
+  --input: rgba(212, 160, 23, 0.18);
+  --ring: #d4a017;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-noto-sans-tc), "Noto Sans TC", sans-serif;
+    background-color: #0d1117;
+    color: #f5e6c8;
+  }
+}
+
+/* ============ 中元普渡專屬動畫 ============ */
+
+/* 燈籠搖晃 */
+@keyframes lantern-sway {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+.animate-lantern-sway {
+  animation: lantern-sway 3s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+/* 燈籠光暈脈動 */
+@keyframes lantern-glow {
+  0%, 100% { opacity: 0.7; filter: blur(8px); }
+  50% { opacity: 1; filter: blur(12px); }
+}
+.animate-lantern-glow {
+  animation: lantern-glow 2s ease-in-out infinite;
+}
+
+/* 香煙裊裊上升 */
+@keyframes incense-smoke {
+  0% { transform: translateY(0) translateX(0) scale(0.3); opacity: 0; }
+  20% { opacity: 0.5; }
+  100% { transform: translateY(-120px) translateX(var(--sx, 15px)) scale(1.8); opacity: 0; }
+}
+.animate-incense-smoke {
+  animation: incense-smoke 4s ease-out infinite;
+}
+
+/* 火焰竄升（燒紙錢） */
+@keyframes flame-rise {
+  0%, 100% { transform: scaleY(1) scaleX(1); opacity: 0.9; }
+  25% { transform: scaleY(1.2) scaleX(0.95) translateY(-2px); opacity: 1; }
+  50% { transform: scaleY(0.9) scaleX(1.1) translateY(-4px); opacity: 0.85; }
+  75% { transform: scaleY(1.1) scaleX(0.98) translateY(-1px); opacity: 0.95; }
+}
+.animate-flame {
+  animation: flame-rise 0.4s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+/* 紙灰飛舞 */
+@keyframes ash-fly {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 0.9; }
+  100% { transform: translate(var(--ax, 60px), var(--ay, -200px)) rotate(720deg) scale(0.3); opacity: 0; }
+}
+.animate-ash {
+  animation: ash-fly 3s ease-out forwards;
+}
+
+/* 好兄弟飄進 */
+@keyframes ghost-float-in {
+  0% { transform: translateY(40px) translateX(0); opacity: 0; }
+  100% { transform: translateY(0) translateX(0); opacity: 1; }
+}
+.animate-ghost-in {
+  animation: ghost-float-in 1.5s ease-out forwards;
+}
+
+/* 好兄弟飄浮（待機） */
+@keyframes ghost-hover {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.animate-ghost-hover {
+  animation: ghost-hover 2s ease-in-out infinite;
+}
+
+/* 好兄弟滿意離開 */
+@keyframes ghost-leave-happy {
+  0% { transform: translateY(0) translateX(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-200px) translateX(var(--lx, 0px)) scale(0.6); opacity: 0; }
+}
+.animate-ghost-leave-happy {
+  animation: ghost-leave-happy 2s ease-in forwards;
+}
+
+/* 好兄弟生氣離開 */
+@keyframes ghost-leave-angry {
+  0% { transform: translateY(0) translateX(0) rotate(0deg); opacity: 1; }
+  20% { transform: translateY(-3px) translateX(-5px) rotate(-3deg); }
+  40% { transform: translateY(-3px) translateX(5px) rotate(3deg); }
+  60% { transform: translateY(-3px) translateX(-5px) rotate(-3deg); }
+  80% { transform: translateY(-3px) translateX(5px) rotate(3deg); }
+  100% { transform: translateY(60px) translateX(0) rotate(0deg); opacity: 0; }
+}
+.animate-ghost-leave-angry {
+  animation: ghost-leave-angry 1.5s ease-in forwards;
+}
+
+/* 好兄弟吃供品 */
+@keyframes ghost-eat {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+.animate-ghost-eat {
+  animation: ghost-eat 0.6s ease-in-out;
+}
+
+/* 供品消失 */
+@keyframes offering-vanish {
+  0% { transform: scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: scale(0) rotate(180deg) translateY(-20px); opacity: 0; }
+}
+.animate-offering-vanish {
+  animation: offering-vanish 0.8s ease-in forwards;
+}
+
+/* 供品上桌 */
+@keyframes offering-place {
+  0% { transform: scale(0.5) translateY(-30px); opacity: 0; }
+  60% { transform: scale(1.1) translateY(0); opacity: 1; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+.animate-offering-place {
+  animation: offering-place 0.5s ease-out forwards;
+}
+
+/* 功德值浮起 */
+@keyframes merit-pop {
+  0% { transform: translateY(0) scale(0.5); opacity: 0; }
+  20% { transform: translateY(-10px) scale(1.2); opacity: 1; }
+  100% { transform: translateY(-50px) scale(1); opacity: 0; }
+}
+.animate-merit {
+  animation: merit-pop 1.5s ease-out forwards;
+}
+
+/* 擲筊翻轉 */
+@keyframes divination-toss {
+  0% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-60px) rotate(540deg); }
+  100% { transform: translateY(0) rotate(720deg); }
+}
+.animate-divination {
+  animation: divination-toss 1s ease-out forwards;
+}
+
+/* 標題霓虹閃爍 */
+@keyframes neon-flicker {
+  0%, 100% { text-shadow: 0 0 8px #ff6b35, 0 0 16px #ff6b35, 0 0 24px #c41e3a; }
+  50% { text-shadow: 0 0 4px #ff6b35, 0 0 8px #ff6b35, 0 0 12px #c41e3a; }
+  52% { text-shadow: 0 0 8px #ff6b35, 0 0 16px #ff6b35, 0 0 24px #c41e3a; }
+  54% { text-shadow: 0 0 2px #ff6b35; }
+}
+.animate-neon-flicker {
+  animation: neon-flicker 3s ease-in-out infinite;
+}
+
+/* 進場淡入上移 */
+@keyframes fade-in-up {
+  0% { opacity: 0; transform: translateY(20px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in-up {
+  animation: fade-in-up 0.6s ease-out forwards;
+}
+
+/* 月亮光暈 */
+@keyframes moon-glow {
+  0%, 100% { box-shadow: 0 0 30px rgba(245,230,200,0.4), 0 0 60px rgba(245,230,200,0.2); }
+  50% { box-shadow: 0 0 40px rgba(245,230,200,0.5), 0 0 80px rgba(245,230,200,0.3); }
+}
+.animate-moon-glow {
+  animation: moon-glow 4s ease-in-out infinite;
+}
+
+/* 怨氣震動 */
+@keyframes rage-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+.animate-rage-shake {
+  animation: rage-shake 0.3s ease-in-out infinite;
+}
+
+/* 自訂滾動條 */
+.custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+.custom-scrollbar::-webkit-scrollbar-track { background: rgba(40,28,20,0.4); border-radius: 3px; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(212,160,23,0.4); border-radius: 3px; }
+.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(212,160,23,0.6); }
+
+/* 噪點紋理 */
+.noise-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* 防選取 */
+.no-select {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 霓虹招牌字 */
+.neon-text {
+  color: #ff6b35;
+  text-shadow:
+    0 0 4px #ff6b35,
+    0 0 8px #ff6b35,
+    0 0 16px #ff6b35,
+    0 0 24px #c41e3a;
+}
+
+.neon-text-gold {
+  color: #d4a017;
+  text-shadow:
+    0 0 4px #d4a017,
+    0 0 8px #d4a017,
+    0 0 16px #d4a017;
+}
