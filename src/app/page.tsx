@@ -823,9 +823,7 @@ export default function Home() {
   // 好兄弟
   const [ghosts, setGhosts] = useState<VisitingGhost[]>([])
   const ghostsRef = useRef<VisitingGhost[]>([])
-  ghostsRef.current = ghosts
   const offeringsRef = useRef<OfferingOnTable[]>([])
-  offeringsRef.current = offerings
 
   // 香爐
   const [incenseSticks, setIncenseSticks] = useState<IncenseStick[]>([
@@ -834,7 +832,6 @@ export default function Home() {
     { id: 3, progress: 0, lit: false },
   ])
   const incenseRef = useRef(incenseSticks)
-  incenseRef.current = incenseSticks
 
   // 金爐
   const [burning, setBurning] = useState(false)
@@ -866,19 +863,43 @@ export default function Home() {
   const tableRef = useRef<HTMLDivElement | null>(null)
   const incenseIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const ghostSpawnIntervalRef = useRef<NodeJS.Timeout | null>(null)
+  const incenseCompletedRef = useRef(false) // 追蹤本次三支香是否已完成（避免重置後誤觸發）
+  const puDuCompletingRef = useRef(false)   // 普渡圓滿進行中，避免重複觸發
+  const lockedOfferingsRef = useRef<Set<number>>(new Set()) // 已被好兄弟鎖定的供品 id，防止重複消費
+  const eatingTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set())    // 進食中的 timers，供 reset/卸載時取消
 
   // 初始化
   useEffect(() => {
     soundRef.current = new ZYSoundEngine()
   }, [])
 
+  // 卸載時取消所有進食 timers，避免舊事件在元件已卸載後繼續執行
+  useEffect(() => {
+    return () => {
+      eatingTimersRef.current.forEach((id) => clearTimeout(id))
+      eatingTimersRef.current.clear()
+    }
+  }, [])
+
   useEffect(() => {
     soundRef.current?.setEnabled(soundOn)
   }, [soundOn])
 
+  // 同步 refs（避免在 render 階段直接寫 ref）
+  useEffect(() => {
+    ghostsRef.current = ghosts
+  }, [ghosts])
+  useEffect(() => {
+    offeringsRef.current = offerings
+  }, [offerings])
+  useEffect(() => {
+    incenseRef.current = incenseSticks
+  }, [incenseSticks])
+
   // 載入統計
   useEffect(() => {
     const loaded = loadStats()
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setStats((prev) => (prev.totalMerit === loaded.totalMerit ? prev : loaded))
   }, [])
 
@@ -896,16 +917,24 @@ export default function Home() {
 
   /* ============ 點香 ============ */
   const handleLightIncense = useCallback(() => {
-    setIncenseSticks(prev => {
-      const unlit = prev.find(s => !s.lit)
-      if (!unlit) return prev
-      if (soundRef.current) soundRef.current.playIncense()
-      return prev.map(s => s.id === unlit.id ? { ...s, lit: true, progress: 0 } : s)
-    })
+    // 用同步 ref 原子地選取可點燃的香，避免快速連點選中同一支。
+    const available = incenseRef.current.find(s => !s.lit && s.progress < 100)
+    if (!available) return
+
+    const next = incenseRef.current.map(s =>
+      s.id === available.id ? { ...s, lit: true, progress: 0 } : s
+    )
+    incenseRef.current = next
+    setIncenseSticks(next)
+    soundRef.current?.playIncense()
   }, [])
 
   /* ============ 普渡圓滿儀式（提前宣告，供下方香爐 effect 使用）============ */
   const triggerPuDuComplete = useCallback(() => {
+    // 防重複觸發
+    if (puDuCompletingRef.current) return
+    puDuCompletingRef.current = true
+
     if (soundRef.current) soundRef.current.playBell()
     // 所有好兄弟滿意離開
     setGhosts(prev => prev.map(g => ({
@@ -937,7 +966,8 @@ export default function Home() {
     })
     setBlessingOpen(true)
 
-    // 重置香爐
+    // 重置香爐 + 完成標記
+    incenseCompletedRef.current = false
     setIncenseSticks([
       { id: 1, progress: 0, lit: false },
       { id: 2, progress: 0, lit: false },
@@ -947,6 +977,8 @@ export default function Home() {
     todayFedRef.current = 0
     todayAngryRef.current = 0
     todayJossRef.current = 0
+    // 解除普渡進行中標記
+    setTimeout(() => { puDuCompletingRef.current = false }, 3000)
   }, [])
 
   // 香燃燒倒數
@@ -966,10 +998,14 @@ export default function Home() {
           }
           return s
         })
-        // 檢查是否全部燒完（從有 lit 到全部燒盡）
-        const allJustFinished = prev.some(s => s.lit) && !next.some(s => s.lit) && next.every(s => s.progress >= 100)
-        if (allJustFinished) {
-          // 觸發普渡圓滿
+        // 只有「本次有點燃過且全部燒盡」且「尚未完成過」才觸發普渡圓滿
+        // 避免重置後（progress 全 0）誤觸發
+        const allBurnedOut = incenseCompletedRef.current === false
+          && prev.some(s => s.lit)
+          && !next.some(s => s.lit)
+          && next.every(s => s.progress >= 100)
+        if (allBurnedOut) {
+          incenseCompletedRef.current = true
           setTimeout(() => triggerPuDuComplete(), 800)
         }
         return next
@@ -1068,6 +1104,8 @@ export default function Home() {
   }, [])
 
   const handleRemoveOffering = useCallback((id: number) => {
+    // 清除鎖定，讓正在吃這個供品的好兄弟在 timeout 時知道供品已不存在
+    lockedOfferingsRef.current.delete(id)
     setOfferings(prev => prev.filter(o => o.id !== id))
   }, [])
 
@@ -1112,134 +1150,141 @@ export default function Home() {
   }, [guardianUnlocked])
 
   /* ============ 好兄弟行為 AI ============ */
+  // 所有邏輯在 updater 外用 refs 處理，避免在 state updater 內做副作用
   useEffect(() => {
     const interval = setInterval(() => {
-      setGhosts(prev => {
-        const next: VisitingGhost[] = []
-        for (const g of prev) {
-          const ghostType = (g.typeId === 'guardian' ? GUARDIAN_GHOST : GHOSTS.find(gt => gt.id === g.typeId))
-          if (!ghostType) continue
+      const currentGhosts = ghostsRef.current
+      const next: VisitingGhost[] = []
+      const locksToApply: number[] = []      // 待鎖定的供品 id（updater 外執行）
+      const eatSoundsToPlay: boolean[] = []   // 待播放的吃聲
+      // 同一輪內即時保留選中的供品，避免多隻鬼在 locksToApply 套用前選到同一份。
+      const reservedOfferingIds = new Set(lockedOfferingsRef.current)
 
-          if (g.state === 'arriving') {
-            // 走到桌前中央位置
-            const newPos = g.position + (50 - g.position) * 0.3 * ghostType.speed
-            const closeEnough = Math.abs(newPos - 50) < 5
-            if (closeEnough) {
-              // 找喜歡的供品
-              const liked = offeringsRef.current.filter(o => {
-                const t = OFFERINGS.find(ot => ot.id === o.typeId)
-                return t && t.likedBy.includes(g.typeId)
-              })
-              if (liked.length > 0) {
-                // 選一個吃
-                const target = pickRandom(liked)
-                next.push({ ...g, position: 50, state: 'eating', targetOfferingId: target.id, mood: 'happy' })
-                if (soundRef.current) soundRef.current.playEat()
-                // 1.5 秒後吃掉
-                setTimeout(() => {
-                  setOfferings(prevO => {
-                    const exists = prevO.find(o => o.id === target.id)
-                    if (!exists) return prevO
-                    return prevO.filter(o => o.id !== target.id)
-                  })
-                  setGhosts(prevG => prevG.map(gg => {
-                    if (gg.id !== g.id) return gg
-                    const newFill = gg.fillLevel + (OFFERINGS.find(t => t.id === target.typeId)?.fillValue || 1)
-                    if (newFill >= ghostType.fillNeed) {
-                      // 吃飽滿意離開
-                      if (soundRef.current) soundRef.current.playHappyLeave()
-                      todayFedRef.current += 1
-                      setTodayGhostCount(c => c + 1)
-                      const meritId = ++idCounter.current
-                      setFloatingMerits(prevM => [...prevM, {
-                        id: meritId,
-                        x: 50,
-                        y: 60,
-                        text: `+${ghostType.meritReward} 功德`,
-                        color: '#4ade80',
-                      }])
-                      setTimeout(() => setFloatingMerits(prevM => prevM.filter(m => m.id !== meritId)), 1500)
-                      setStats(prevS => {
-                        const nextS: Stats = {
-                          ...prevS,
-                          totalMerit: prevS.totalMerit + ghostType.meritReward,
-                          todayMerit: prevS.todayMerit + ghostType.meritReward,
-                          todayDate: todayStr(),
-                          ghostsFed: prevS.ghostsFed + 1,
-                        }
-                        saveStats(nextS)
-                        return nextS
-                      })
-                      return { ...gg, fillLevel: newFill, state: 'leaving-happy' as const, mood: 'happy' as const, leaveX: 50 + (Math.random() > 0.5 ? 50 : -50) }
-                    }
-                    return { ...gg, fillLevel: newFill, targetOfferingId: null }
-                  }))
-                }, 1500)
-              } else {
-                // 沒有喜歡的，生氣
-                if (soundRef.current) soundRef.current.playAngryLeave()
-                todayAngryRef.current += 1
-                setStats(prevS => {
-                  const nextS: Stats = {
-                    ...prevS,
-                    ghostsAngry: prevS.ghostsAngry + 1,
+      for (const g of currentGhosts) {
+        const ghostType = (g.typeId === 'guardian' ? GUARDIAN_GHOST : GHOSTS.find(gt => gt.id === g.typeId))
+        if (!ghostType) continue
+
+        if (g.state === 'arriving') {
+          // 走到桌前中央位置
+          const newPos = g.position + (50 - g.position) * 0.3 * ghostType.speed
+          const closeEnough = Math.abs(newPos - 50) < 5
+          if (closeEnough) {
+            // 找喜歡的供品（排除已被其他好兄弟鎖定的，避免重複消費）
+            const liked = offeringsRef.current.filter(o => {
+              if (reservedOfferingIds.has(o.id)) return false
+              const t = OFFERINGS.find(ot => ot.id === o.typeId)
+              return t && t.likedBy.includes(g.typeId)
+            })
+            if (liked.length > 0) {
+              // 選一個吃，記錄待鎖定（在 updater 外執行）
+              const target = pickRandom(liked)
+              reservedOfferingIds.add(target.id)
+              locksToApply.push(target.id)
+              eatSoundsToPlay.push(true)
+              next.push({ ...g, position: 50, state: 'eating', targetOfferingId: target.id, mood: 'happy' })
+
+              // 1.5 秒後吃掉（timer 存入 eatingTimersRef 供 reset/卸載取消）
+              const eatTimer = setTimeout(() => {
+                eatingTimersRef.current.delete(eatTimer)
+                // 檢查供品是否仍存在（玩家可能在期間移除）
+                const offeringStillExists = offeringsRef.current.find(o => o.id === target.id)
+                if (!offeringStillExists) {
+                  // 供品已被玩家移除，鬼沒吃到，清空目標但不獲得飽足/功德
+                  setGhosts(prevG => prevG.map(gg =>
+                    gg.id === g.id ? { ...gg, targetOfferingId: null } : gg
+                  ))
+                  lockedOfferingsRef.current.delete(target.id)
+                  return
+                }
+                // 供品存在，吃掉它
+                setOfferings(prevO => prevO.filter(o => o.id !== target.id))
+                lockedOfferingsRef.current.delete(target.id)
+                setGhosts(prevG => prevG.map(gg => {
+                  if (gg.id !== g.id) return gg
+                  const newFill = gg.fillLevel + (OFFERINGS.find(t => t.id === target.typeId)?.fillValue || 1)
+                  if (newFill >= ghostType.fillNeed) {
+                    // 吃飽滿意離開
+                    if (soundRef.current) soundRef.current.playHappyLeave()
+                    todayFedRef.current += 1
+                    setTodayGhostCount(c => c + 1)
+                    const meritId = ++idCounter.current
+                    setFloatingMerits(prevM => [...prevM, {
+                      id: meritId,
+                      x: 50,
+                      y: 60,
+                      text: `+${ghostType.meritReward} 功德`,
+                      color: '#4ade80',
+                    }])
+                    setTimeout(() => setFloatingMerits(prevM => prevM.filter(m => m.id !== meritId)), 1500)
+                    setStats(prevS => {
+                      const nextS: Stats = {
+                        ...prevS,
+                        totalMerit: prevS.totalMerit + ghostType.meritReward,
+                        todayMerit: prevS.todayMerit + ghostType.meritReward,
+                        todayDate: todayStr(),
+                        ghostsFed: prevS.ghostsFed + 1,
+                      }
+                      saveStats(nextS)
+                      return nextS
+                    })
+                    return { ...gg, fillLevel: newFill, state: 'leaving-happy' as const, mood: 'happy' as const, leaveX: 50 + (Math.random() > 0.5 ? 50 : -50) }
                   }
-                  saveStats(nextS)
-                  return nextS
-                })
-                next.push({ ...g, state: 'leaving-angry' as const, mood: 'angry' as const })
-              }
+                  return { ...gg, fillLevel: newFill, targetOfferingId: null }
+                }))
+              }, 1500)
+              eatingTimersRef.current.add(eatTimer)
             } else {
-              next.push({ ...g, position: newPos })
+              // 沒有喜歡的，生氣
+              if (soundRef.current) soundRef.current.playAngryLeave()
+              todayAngryRef.current += 1
+              setStats(prevS => {
+                const nextS: Stats = {
+                  ...prevS,
+                  ghostsAngry: prevS.ghostsAngry + 1,
+                }
+                saveStats(nextS)
+                return nextS
+              })
+              next.push({ ...g, state: 'leaving-angry' as const, mood: 'angry' as const })
             }
-          } else if (g.state === 'eating') {
-            // 等待 setTimeout 處理，這裡不動
-            next.push(g)
-          } else if (g.state === 'leaving-happy' || g.state === 'leaving-angry') {
-            // 不再加入（動畫完成後會被 filter 掉）
-            // 保留 3 秒讓動畫播完
-            next.push(g)
+          } else {
+            next.push({ ...g, position: newPos })
           }
+        } else if (g.state === 'eating') {
+          // 等待 setTimeout 處理，這裡不動
+          next.push(g)
+        } else if (g.state === 'leaving-happy' || g.state === 'leaving-angry') {
+          // 保留讓動畫播完（leavingCount effect 會清理）
+          next.push(g)
         }
-        return next
-      })
-    }, 1500)
+      }
 
-    // 清理已經飄走的好兄弟
-    const cleanup = setInterval(() => {
-      setGhosts(prev => prev.filter(g => {
-        if (g.state === 'leaving-happy' || g.state === 'leaving-angry') {
-          // 保留 2.5 秒（動畫時長）
-          return true
-        }
-        return true
-      }))
-      // 移除超時的離開者
-      setGhosts(prev => {
-        const now = Date.now()
-        return prev.filter(g => {
-          if (g.state === 'leaving-happy' || g.state === 'leaving-angry') {
-            // 用 id 推估時間不太準，改用 ref
-            return true
-          }
-          return true
-        })
-      })
-    }, 3000)
+      // 副作用在 updater 外執行
+      locksToApply.forEach(id => lockedOfferingsRef.current.add(id))
+      if (eatSoundsToPlay.length > 0 && soundRef.current) {
+        soundRef.current.playEat()
+      }
+
+      setGhosts(next)
+    }, 1500)
 
     return () => {
       clearInterval(interval)
-      clearInterval(cleanup)
     }
   }, [])
 
-  // 移除完成離開動畫的好兄弟
+  // 移除完成離開動畫的好兄弟（leaving 狀態的超過 2.5 秒後清除）
+  const leavingCount = useMemo(
+    () => ghosts.filter(g => g.state === 'leaving-happy' || g.state === 'leaving-angry').length,
+    [ghosts]
+  )
   useEffect(() => {
+    if (leavingCount === 0) return
     const t = setTimeout(() => {
       setGhosts(prev => prev.filter(g => g.state !== 'leaving-happy' && g.state !== 'leaving-angry'))
     }, 2500)
     return () => clearTimeout(t)
-  }, [ghosts.filter(g => g.state === 'leaving-happy' || g.state === 'leaving-angry').length])
+  }, [leavingCount])
 
   /* ============ 擲筊 ============ */
   const handleDivination = useCallback(() => {
@@ -1255,6 +1300,15 @@ export default function Home() {
 
   /* ============ 重置祭壇 ============ */
   const handleReset = useCallback(() => {
+    // 取消所有等待中的進食 timers，避免舊事件在重設後繼續執行
+    eatingTimersRef.current.forEach((id) => clearTimeout(id))
+    eatingTimersRef.current.clear()
+    // 清除供品鎖定
+    lockedOfferingsRef.current.clear()
+    // 重置普渡完成標記
+    incenseCompletedRef.current = false
+    puDuCompletingRef.current = false
+
     setOfferings([])
     setGhosts([])
     setAshes([])
@@ -1381,7 +1435,7 @@ export default function Home() {
           {ghosts.map(g => {
             const ghostType = g.typeId === 'guardian' ? GUARDIAN_GHOST : GHOSTS.find(gt => gt.id === g.typeId)!
             if (!ghostType) return null
-            const target = g.targetOfferingId ? offerings.find(o => o.id === g.targetOfferingId) : null
+            const target: OfferingOnTable | null = g.targetOfferingId ? (offerings.find(o => o.id === g.targetOfferingId) ?? null) : null
             return (
               <VisitingGhost key={g.id} ghost={g} ghostType={ghostType} targetOffering={target} />
             )

@@ -29,7 +29,10 @@ export const metadata: Metadata = {
     "普渡拜拜",
     "台灣民俗",
   ],
-  authors: [{ name: "Zhongyuan Festival" }],
+  authors: [{ name: "Crystal32378" }],
+  icons: {
+    icon: "/favicon.svg",
+  },
   openGraph: {
     title: "中元普渡線上祭壇 · 招待好兄弟",
     description: "農曆七月線上普渡，擺供品、點香、燒紙錢，招待好兄弟。",
