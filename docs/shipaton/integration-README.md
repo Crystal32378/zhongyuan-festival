@@ -1,5 +1,21 @@
 # 中元普渡 — 大士爺降臨包整合指南
 
+## Current Delivery Status
+
+> 此 branch（`autoclaw/shipaton-mobile-paywall`）的 single source of truth。
+> 最後更新：2026-08-10
+
+| Artifact | Status | Verified | Remaining |
+|---|---|---|---|
+| `docs/shipaton/handoff-v2.md` | DRAFT | 技術判斷經 repo 實證，未經 build 驗證 | 實際 Capacitor build 後回頭更新 MUST-TEST 項目 |
+| `src/lib/revenuecat.ts` | PROTOTYPE / NOT BUILD-VERIFIED | API 簽名對照 RevenueCat 官方文檔 | API key 為 placeholder；SDK 未安裝；未 build |
+| `src/components/paywall.tsx` | PROTOTYPE | UI 可用瀏覽器預覽；RevenueCat 呼叫被註解為 demo | 需安裝 SDK 後取消註解；未在 Capacitor 環境測試 |
+| `docs/shipaton/integration-README.md` | DRAFT | 整合步驟邏輯完整 | 未實際執行過整份步驟 |
+
+**沒有任何檔案達到 IMPLEMENTED 或 BUILD-VERIFIED。**
+
+---
+
 ## 方案摘要
 
 | 項目 | 內容 |
@@ -121,24 +137,6 @@ const [paywallOpen, setPaywallOpen] = useState(false)
 | 解鎖內容清單 | `paywall.tsx` 中的 `PACK_ITEMS` 陣列 |
 | 文案 | `paywall.tsx` 中的標題、說明文字 |
 | API Key | `.env.local` 中的環境變數 |
-
-## 質量說明
-
-| 項目 | 狀態 |
-|------|------|
-| 桌面版 | ✅ 響應式，max-width 440px 置中 |
-| 行動版 | ✅ safe-area-inset + 觸控友善按鈕尺寸 |
-| 空態 | ✅ 未購買時顯示購買按鈕 |
-| 載入態 | ✅ purchasing / restoring 時按鈕禁用 + 文字變更 |
-| 錯誤態 | ✅ 購買失敗 / 恢復失敗 toast |
-| 成功態 | ✅ 已購買顯示 owned banner |
-| Hover | ✅ 按鈕 brightness + translateY |
-| Active | ✅ 按鈕 scale(0.97) |
-| Disabled | ✅ 灰色背景 + 預設 cursor |
-| 鍵盤可達性 | ✅ focus-visible outline |
-| 動畫偏好 | ✅ prefers-reduced-motion |
-| Restore Purchases | ✅ Apple 3.1.1 合規 |
-| 購買取消處理 | ✅ PURCHASE_CANCELLED 不報錯 |
 
 ## 驗證
 
