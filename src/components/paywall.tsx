@@ -71,7 +71,7 @@ export default function Paywall({ open, onClose, onUnlocked }: PaywallProps) {
     const info = await loadGuardianPack()
     if (!info) {
       setPhase('key-input')
-      setError('Offering 載入失敗：請確認 Dashboard 的 Default Offering 含 guardian_unlock_pack')
+      setError('Offering 載入失敗：請確認 Dashboard 的 Default Offering 含 $rc_lifetime Package')
       return
     }
     setOffering(info)
@@ -113,8 +113,8 @@ export default function Paywall({ open, onClose, onUnlocked }: PaywallProps) {
     setResult({
       kind: has ? 'success' : 'fail',
       message: has
-        ? 'getCustomerInfo() 確認 premium_offering 為 active ✅'
-        : 'premium_offering 目前不是 active',
+        ? `getCustomerInfo() 確認 ${ENTITLEMENT_ID} 為 active ✅`
+        : `${ENTITLEMENT_ID} 目前不是 active`,
     })
     setPhase('result')
   }

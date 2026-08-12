@@ -18,8 +18,9 @@ import { Purchases, ErrorCode } from '@revenuecat/purchases-js'
 const KEY_STORAGE = 'zhongyuan-rc-test-key'
 const USER_STORAGE = 'zhongyuan-rc-user-id'
 
-export const ENTITLEMENT_ID = 'premium_offering'
-export const PRODUCT_ID = 'guardian_unlock_pack'
+export const ENTITLEMENT_ID = 'zhongyuan-festival Premium'
+export const PRODUCT_ID = 'lifetime'
+export const PACKAGE_ID = '$rc_lifetime'
 
 export type PurchaseOutcome =
   | { status: 'success'; message: string }
@@ -82,7 +83,7 @@ export async function initRevenueCat(apiKey: string): Promise<boolean> {
 /* ---------------- Offerings ---------------- */
 
 /**
- * 讀取 Default Offering 中的 guardian_unlock_pack。
+ * 讀取 Default Offering 中的大士爺降臨包（$rc_lifetime Package）。
  * 名稱與價格一律取自商店回傳，不硬編碼。
  */
 export async function loadGuardianPack(): Promise<OfferingInfo | null> {
@@ -94,6 +95,7 @@ export async function loadGuardianPack(): Promise<OfferingInfo | null> {
       return null
     }
     const pkg =
+      current.availablePackages.find(p => p.identifier === PACKAGE_ID) ??
       current.availablePackages.find(p => p.webBillingProduct.identifier === PRODUCT_ID) ??
       current.availablePackages.find(p => p.rcBillingProduct.identifier === PRODUCT_ID) ??
       null
@@ -119,7 +121,7 @@ export async function loadGuardianPack(): Promise<OfferingInfo | null> {
 /* ---------------- 購買（三路徑） ---------------- */
 
 /**
- * 購買 guardian_unlock_pack。
+ * 購買大士爺降臨包（$rc_lifetime Package）。
  * Test Store 會顯示 modal（成功／失敗／取消），SDK 依選擇 resolve 或 reject。
  * - 成功 → status: 'success'
  * - 取消 → ErrorCode.UserCancelledError (1) → status: 'cancel'
@@ -131,17 +133,18 @@ export async function purchaseGuardianPack(): Promise<PurchaseOutcome> {
     const current = offerings.current
     if (!current) return { status: 'fail', message: 'Offering 載入失敗（current 為 null）' }
     const pkg =
+      current.availablePackages.find(p => p.identifier === PACKAGE_ID) ??
       current.availablePackages.find(p => p.webBillingProduct.identifier === PRODUCT_ID) ??
       current.availablePackages.find(p => p.rcBillingProduct.identifier === PRODUCT_ID)
-    if (!pkg) return { status: 'fail', message: `找不到可購買商品 ${PRODUCT_ID}` }
+    if (!pkg) return { status: 'fail', message: `找不到可購買商品（${PACKAGE_ID} / ${PRODUCT_ID}）` }
 
     const result = await Purchases.getSharedInstance().purchasePackage(pkg)
     const entitled = result.customerInfo.entitlements.active[ENTITLEMENT_ID] != null
     return {
       status: 'success',
       message: entitled
-        ? '購買成功，premium_offering 已生效，大士爺降臨！'
-        : '購買流程完成，但 premium_offering 尚未 active（請檢查 Dashboard 的 Entitlement 關聯）',
+        ? '購買成功，' + ENTITLEMENT_ID + ' 已生效，大士爺降臨！'
+        : `購買流程完成，但 ${ENTITLEMENT_ID} 尚未 active（請檢查 Dashboard 的 Entitlement 關聯）`,
     }
   } catch (e) {
     const err = e as { errorCode?: number; message?: string }
@@ -156,7 +159,7 @@ export async function purchaseGuardianPack(): Promise<PurchaseOutcome> {
 /* ---------------- Entitlement 檢查 ---------------- */
 
 /**
- * 檢查 premium_offering 是否 active（重新載入後也用這個確認）。
+ * 檢查 entitlement（zhongyuan-festival Premium）是否 active（重新載入後也用這個確認）。
  */
 export async function checkPremiumEntitlement(): Promise<boolean> {
   try {
