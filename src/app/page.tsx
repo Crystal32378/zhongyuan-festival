@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Paywall from '@/components/paywall'
-import { checkPremiumEntitlement, getStoredApiKey, initRevenueCat } from '@/lib/revenuecat'
+import { checkPremiumEntitlement, getStoredApiKey, initRevenueCat, RC_TEST_STORE_ENABLED } from '@/lib/revenuecat'
 
 /* =========================================================================
    資料常量
@@ -926,8 +926,9 @@ export default function Home() {
     )
   }, [])
 
-  // 啟動時：若已存 Test Store key → 初始化並確認 entitlement（重新載入後仍有效）
+  // 啟動時：若測試旗標開啟且已存 Test Store key → 初始化並確認 entitlement（重新載入後仍有效）
   useEffect(() => {
+    if (!RC_TEST_STORE_ENABLED) return
     const stored = getStoredApiKey()
     if (!stored) return
     let cancelled = false
@@ -1646,12 +1647,14 @@ export default function Home() {
 
         {/* ====== 操作列 ====== */}
         <section className="flex gap-2 mb-3 animate-fade-in-up" style={{ animationDelay: '0.4s' }}>
-          <button
-            onClick={() => setPaywallOpen(true)}
-            className="flex-1 py-2 rounded-lg bg-gradient-to-b from-[#d4a017] to-[#8b6914] text-[#1a1410] font-bold text-xs hover:brightness-110 transition active:scale-95"
-          >
-            👺 大士爺降臨包{premiumUnlocked ? '（已供奉）' : ''}
-          </button>
+          {RC_TEST_STORE_ENABLED && (
+            <button
+              onClick={() => setPaywallOpen(true)}
+              className="flex-1 py-2 rounded-lg bg-gradient-to-b from-[#d4a017] to-[#8b6914] text-[#1a1410] font-bold text-xs hover:brightness-110 transition active:scale-95"
+            >
+              👺 大士爺降臨包{premiumUnlocked ? '（已供奉）' : ''}
+            </button>
+          )}
           <button
             onClick={handleReset}
             className="flex-1 py-2 rounded-lg bg-[rgba(40,28,20,0.7)] border border-[rgba(212,160,23,0.25)] text-[#a89878] text-xs hover:border-[#d4a017] hover:text-[#f5e6c8] transition active:scale-95"
@@ -1762,12 +1765,14 @@ export default function Home() {
         </div>
       )}
 
-      {/* ====== 大士爺降臨包 Paywall ====== */}
-      <Paywall
-        open={paywallOpen}
-        onClose={() => setPaywallOpen(false)}
-        onUnlocked={() => setPremiumUnlocked(true)}
-      />
+      {/* ====== 大士爺降臨包 Paywall（僅測試旗標開啟時掛載）====== */}
+      {RC_TEST_STORE_ENABLED && (
+        <Paywall
+          open={paywallOpen}
+          onClose={() => setPaywallOpen(false)}
+          onUnlocked={() => setPremiumUnlocked(true)}
+        />
+      )}
     </main>
   )
 }

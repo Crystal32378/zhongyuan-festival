@@ -22,6 +22,13 @@ export const ENTITLEMENT_ID = 'zhongyuan-festival Premium'
 export const PRODUCT_ID = 'lifetime'
 export const PACKAGE_ID = '$rc_lifetime'
 
+/**
+ * 測試入口旗標：只有 NEXT_PUBLIC_ENABLE_RC_TEST_STORE=true 才顯示 Test Store 測試入口。
+ * production build 預設關閉；正式 Capacitor 版改用平台 SDK key 與原生購買流程。
+ */
+export const RC_TEST_STORE_ENABLED =
+  typeof process !== 'undefined' && process.env.NEXT_PUBLIC_ENABLE_RC_TEST_STORE === 'true'
+
 export type PurchaseOutcome =
   | { status: 'success'; message: string }
   | { status: 'cancel'; message: string }
@@ -140,11 +147,13 @@ export async function purchaseGuardianPack(): Promise<PurchaseOutcome> {
 
     const result = await Purchases.getSharedInstance().purchasePackage(pkg)
     const entitled = result.customerInfo.entitlements.active[ENTITLEMENT_ID] != null
+    if (entitled) {
+      return { status: 'success', message: `購買成功，${ENTITLEMENT_ID} 已生效，大士爺降臨！` }
+    }
+    // 交易完成但 entitlement 未生效 → 絕不可視為成功（避免權益未生效卻錯誤放行）
     return {
-      status: 'success',
-      message: entitled
-        ? '購買成功，' + ENTITLEMENT_ID + ' 已生效，大士爺降臨！'
-        : `購買流程完成，但 ${ENTITLEMENT_ID} 尚未 active（請檢查 Dashboard 的 Entitlement 關聯）`,
+      status: 'fail',
+      message: `交易已完成，但 ${ENTITLEMENT_ID} 未生效（請檢查 Dashboard 的 Entitlement 關聯），權益未解鎖`,
     }
   } catch (e) {
     const err = e as { errorCode?: number; message?: string }

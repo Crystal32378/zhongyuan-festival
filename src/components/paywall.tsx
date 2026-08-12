@@ -220,9 +220,14 @@ export default function Paywall({ open, onClose, onUnlocked }: PaywallProps) {
 
             <button
               onClick={handlePurchase}
-              className="w-full py-3 rounded-lg bg-gradient-to-b from-[#d4a017] to-[#8b6914] text-[#1a1410] font-black text-base hover:brightness-110 active:scale-95 transition"
+              disabled={entitled ?? false}
+              className={`w-full py-3 rounded-lg font-black text-base transition ${
+                entitled
+                  ? 'bg-[rgba(100,100,100,0.3)] text-[#a89878] cursor-not-allowed'
+                  : 'bg-gradient-to-b from-[#d4a017] to-[#8b6914] text-[#1a1410] hover:brightness-110 active:scale-95'
+              }`}
             >
-              供奉 {offering.formattedPrice} 解鎖大士爺
+              {entitled ? '✅ 已擁有 · 無需重複購買' : `供奉 ${offering.formattedPrice} 解鎖大士爺`}
             </button>
             <div className="text-[10px] text-[#5c4a30] mt-2 text-center">
               一次購買 · 永久擁有 · 重新載入後仍有效
