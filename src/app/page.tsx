@@ -1,6 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Paywall from '@/components/paywall'
+import { checkPremiumEntitlement, getStoredApiKey, initRevenueCat } from '@/lib/revenuecat'
 
 /* =========================================================================
    資料常量
@@ -852,6 +854,8 @@ export default function Home() {
   const [blessingOpen, setBlessingOpen] = useState(false)
   const [puduSummary, setPuduSummary] = useState<{ fed: number; angry: number; merit: number; joss: number } | null>(null)
   const [showDex, setShowDex] = useState(false)
+  const [paywallOpen, setPaywallOpen] = useState(false)
+  const [premiumUnlocked, setPremiumUnlocked] = useState(false)
   const [todayGhostCount, setTodayGhostCount] = useState(0)
   const todayFedRef = useRef(0)
   const todayAngryRef = useRef(0)
@@ -903,6 +907,22 @@ export default function Home() {
     setStats((prev) => (prev.totalMerit === loaded.totalMerit ? prev : loaded))
   }, [])
 
+  // 啟動時：若已存 Test Store key → 初始化並確認 entitlement（重新載入後仍有效）
+  useEffect(() => {
+    const stored = getStoredApiKey()
+    if (!stored) return
+    let cancelled = false
+    void (async () => {
+      const ok = await initRevenueCat(stored)
+      if (!ok || cancelled) return
+      const has = await checkPremiumEntitlement()
+      if (!cancelled && has) setPremiumUnlocked(true)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   // 計算解鎖的供品
   const unlockedOfferings = useMemo(
     () => OFFERINGS.filter(o => stats.totalMerit >= o.unlockMerit),
@@ -912,8 +932,8 @@ export default function Home() {
   // 是否能燒紙錢（需功德 ≥ 10）
   const canBurn = stats.totalMerit >= 10
 
-  // 大士爺是否解鎖
-  const guardianUnlocked = stats.totalMerit >= 50
+  // 大士爺是否解鎖（功德 50 或 IAP 購買）
+  const guardianUnlocked = stats.totalMerit >= 50 || premiumUnlocked
 
   /* ============ 點香 ============ */
   const handleLightIncense = useCallback(() => {
@@ -1608,6 +1628,12 @@ export default function Home() {
         {/* ====== 操作列 ====== */}
         <section className="flex gap-2 mb-3 animate-fade-in-up" style={{ animationDelay: '0.4s' }}>
           <button
+            onClick={() => setPaywallOpen(true)}
+            className="flex-1 py-2 rounded-lg bg-gradient-to-b from-[#d4a017] to-[#8b6914] text-[#1a1410] font-bold text-xs hover:brightness-110 transition active:scale-95"
+          >
+            👺 大士爺降臨包{premiumUnlocked ? '（已供奉）' : ''}
+          </button>
+          <button
             onClick={handleReset}
             className="flex-1 py-2 rounded-lg bg-[rgba(40,28,20,0.7)] border border-[rgba(212,160,23,0.25)] text-[#a89878] text-xs hover:border-[#d4a017] hover:text-[#f5e6c8] transition active:scale-95"
           >
@@ -1716,6 +1742,13 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      {/* ====== 大士爺降臨包 Paywall ====== */}
+      <Paywall
+        open={paywallOpen}
+        onClose={() => setPaywallOpen(false)}
+        onUnlocked={() => setPremiumUnlocked(true)}
+      />
     </main>
   )
 }
