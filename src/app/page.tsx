@@ -593,7 +593,7 @@ function IncenseBurner({
                 width: '16px',
                 height: '16px',
                 background: 'radial-gradient(circle, rgba(245,230,200,0.5) 0%, transparent 70%)',
-                ['--sx' as any]: `${(i % 2 === 0 ? 1 : -1) * (10 + Math.random() * 15)}px`,
+                ['--sx' as any]: `${(i % 2 === 0 ? 1 : -1) * (10 + ((i * 5) % 15))}px`,
                 animationDelay: `${i * 0.6}s`,
               }}
             />
@@ -857,6 +857,9 @@ export default function Home() {
   const [paywallOpen, setPaywallOpen] = useState(false)
   const [premiumUnlocked, setPremiumUnlocked] = useState(false)
   const [todayGhostCount, setTodayGhostCount] = useState(0)
+
+  // 星星粒子（mount 後才產生隨機值，避免 SSR hydration mismatch）
+  const [stars, setStars] = useState<Array<{ width: string; height: string; left: string; top: string; opacity: number; animation: string; delay: string }>>([])
   const todayFedRef = useRef(0)
   const todayAngryRef = useRef(0)
   const todayJossRef = useRef(0)
@@ -905,6 +908,22 @@ export default function Home() {
     const loaded = loadStats()
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setStats((prev) => (prev.totalMerit === loaded.totalMerit ? prev : loaded))
+  }, [])
+
+  // 生成星星粒子（僅 client：SSR 與首次 render 皆為空陣列，避免 hydration mismatch）
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setStars(
+      Array.from({ length: 30 }).map(() => ({
+        width: Math.random() > 0.7 ? '2px' : '1px',
+        height: Math.random() > 0.7 ? '2px' : '1px',
+        left: `${Math.random() * 100}%`,
+        top: `${Math.random() * 50}%`,
+        opacity: 0.3 + Math.random() * 0.5,
+        animation: `neon-flicker ${2 + Math.random() * 3}s ease-in-out infinite`,
+        delay: `${Math.random() * 3}s`,
+      })),
+    )
   }, [])
 
   // 啟動時：若已存 Test Store key → 初始化並確認 entitlement（重新載入後仍有效）
@@ -1366,18 +1385,18 @@ export default function Home() {
       />
       {/* 星星 */}
       <div className="fixed inset-0 pointer-events-none z-0 opacity-60">
-        {Array.from({ length: 30 }).map((_, i) => (
+        {stars.map((s, i) => (
           <div
             key={i}
             className="absolute rounded-full bg-[#f5e6c8]"
             style={{
-              width: Math.random() > 0.7 ? '2px' : '1px',
-              height: Math.random() > 0.7 ? '2px' : '1px',
-              left: `${Math.random() * 100}%`,
-              top: `${Math.random() * 50}%`,
-              opacity: 0.3 + Math.random() * 0.5,
-              animation: `neon-flicker ${2 + Math.random() * 3}s ease-in-out infinite`,
-              animationDelay: `${Math.random() * 3}s`,
+              width: s.width,
+              height: s.height,
+              left: s.left,
+              top: s.top,
+              opacity: s.opacity,
+              animation: s.animation,
+              animationDelay: s.delay,
             }}
           />
         ))}
