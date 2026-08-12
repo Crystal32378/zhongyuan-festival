@@ -904,3 +904,40 @@ useEffect(() => {
 - 三路徑再快速跑一次（可選，功能未動）
 - Capacitor 原生整合（Phase 2，另行授權）
 
+
+---
+
+## v3.2 附錄：Code Review 修正（2026-08-12 深夜，commit `15fa0df`）
+
+### 福 review 結論：Request changes → 兩項必修已修正
+
+| 必修項 | 修正 |
+|---|---|
+| 交易完成但 entitlement 未生效仍錯誤解鎖 | `purchaseGuardianPack()` 改為：entitlement active → success；交易完成但 inactive → **fail**（訊息說明需檢查 Dashboard 關聯）。paywall 只在 success 時呼叫 onUnlocked() |
+| Test Store 測試入口不能進 main | 新增 `NEXT_PUBLIC_ENABLE_RC_TEST_STORE` 旗標：**production build 預設關閉**。按鈕、Paywall 掛載、啟動初始化三處全部條件渲染。正式 Capacitor 版改用平台 SDK key 與原生購買流程 |
+
+### 其他觀察處理
+
+- 已擁有時停用「供奉」按鈕 → 改顯示「✅ 已擁有 · 無需重複購買」並 disabled
+- handoff 同步進 repo：`docs/shipaton/handoff-v2.md`（Claw Deck 為 master 鏡像）
+- localStorage 存 key 僅限測試環境（已知限制，正式版不會有此入口）
+- 隨機 App User ID 僅單一瀏覽器有效（已知限制，正式版靠 store restore / 登入身分）
+
+### 驗證
+
+- `npm run lint`：✅ 0 errors / 0 warnings
+- `npm run build`：✅ 通過
+- dev server（旗標開啟）：✅ HTTP 200，測試按鈕正常出現
+- Key 洩漏檢查：✅ 無（tracked files + commits）
+
+### Branch commits（autoclaw/revenuecat-test-store-flow）
+
+1. `092d402` feat: purchase flow (browser)
+2. `fbc58b9` fix: match RevenueCat Dashboard identifiers exactly
+3. `0fec937` fix: resolve SSR hydration mismatch
+4. `15fa0df` fix: code review items (Request changes)
+
+### 合併前剩餘
+
+- 福快速複審（重點：entitlement 門檻、旗標關閉時入口消失、已擁有按鈕）
+- 合併決定權在 Crystal／福，我未 merge、未部署
